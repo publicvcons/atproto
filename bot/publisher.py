@@ -8,13 +8,15 @@ the lexicons in ../lexicons, and either:
 
   dry-run (default, offline): write the records under bot/out/<uuid>/
   live   (BLUESKY_HANDLE + BLUESKY_APP_PASSWORD set): create them via
-         the atproto SDK as @publicvcons.org
+         the atproto SDK against the self-hosted PDS
+         (BLUESKY_PDS_URL, default https://pds.publicvcons.org) as
+         @publicvcons.org
 
-Idempotent: posted vCon uuids are recorded in a state file so a daily
-run only publishes what is new (the §7 "scheduled job" cadence). Live
-posting needs the DNS-verified @publicvcons.org handle + credentials,
-which is a cloud step — the record-building and validation are fully
-exercised offline by the dry-run.
+Idempotent: published vCon uuids are recorded in the state file on a
+live run so the daily job (§7 "scheduled job" cadence) only publishes
+what is new. The record-building and validation are fully exercised
+offline by the dry-run; live posting additionally needs the
+DNS-verified @publicvcons.org handle + an app password.
 
   publisher.py --corpus ../vcons --site https://publicvcons.org
   publisher.py --corpus ../vcons --only <uuid> --dry-run
@@ -156,13 +158,17 @@ def build_records(vdir: Path, corpus: Path, site: str) -> dict:
             "record": strongref,
             "createdAt": now(),
         })
+    post_text = (f"{record['subject']}\n\n"
+                 f"{summary['neutral'][:220]}\n\n{permalink}")
+    tb = post_text.encode("utf-8")
+    ub = permalink.encode("utf-8")
+    ustart = tb.rfind(ub)
     post = {
         "$type": "app.bsky.feed.post",
-        "text": f"{record['subject']}\n\n"
-                f"{summary['neutral'][:220]}\n\n{permalink}",
+        "text": post_text,
         "createdAt": now(),
         "facets": [{
-            "index": {"byteStart": 0, "byteEnd": 0},
+            "index": {"byteStart": ustart, "byteEnd": ustart + len(ub)},
             "features": [{"$type": "app.bsky.richtext.facet#link",
                           "uri": permalink}],
         }],
@@ -185,8 +191,11 @@ def main() -> int:
 
     posted = (json.loads(STATE.read_text())
               if STATE.is_file() else {"uuids": []})
-    live = (not a.dry_run and os.environ.get("BLUESKY_HANDLE")
-            and os.environ.get("BLUESKY_APP_PASSWORD"))
+    live = bool(not a.dry_run and os.environ.get("BLUESKY_HANDLE")
+                and os.environ.get("BLUESKY_APP_PASSWORD"))
+    client = did = None
+    if live:
+        client, did = _login()
 
     total_errs, n = [], 0
     for vp in sorted(corpus.rglob("vcon.json")):
@@ -210,7 +219,7 @@ def main() -> int:
             continue
 
         if live:
-            _publish_live(recs)               # cloud path
+            _publish_live(client, did, recs)  # cloud path
         else:
             od = Path(a.out) / uuid
             od.mkdir(parents=True, exist_ok=True)
@@ -230,22 +239,53 @@ def main() -> int:
     if total_errs:
         print(f"\n{len(total_errs)} lexicon validation error(s)")
         return 1
-    if n and not live:
+    if n and live:
         STATE.parent.mkdir(parents=True, exist_ok=True)
-        # dry-run does not persist state unless explicitly a real run
+        STATE.write_text(json.dumps(posted, indent=2))
     print(f"\n{'published' if live else 'dry-ran'} {n} vcon(s)"
           + ("" if live else "  (no DNS/creds — records emitted only)"))
     return 0
 
 
-def _publish_live(recs):
-    # Cloud path: needs the DNS-verified @publicvcons.org handle and an
-    # app password. Lazily imported so the SDK is not a hard dep for the
-    # offline dry-run.
-    from atproto import Client                # noqa: F401
-    raise SystemExit(
-        "live posting requires the deployed pds.publicvcons.org / "
-        "@publicvcons.org handle — not available on the offline mini")
+def _login():
+    """Log into the self-hosted PDS as @publicvcons.org. Lazily imported
+    so the SDK is not a hard dep for the offline dry-run."""
+    from atproto import Client
+    base = os.environ.get("BLUESKY_PDS_URL", "https://pds.publicvcons.org")
+    client = Client(base_url=base)
+    prof = client.login(os.environ["BLUESKY_HANDLE"],
+                         os.environ["BLUESKY_APP_PASSWORD"])
+    return client, prof.did
+
+
+def _publish_live(client, did, recs):
+    """Create the four org.publicvcons.* records + the feed post in the
+    account repo. validate_=False because those custom lexicons are not
+    published to the PDS. The record's real (uri, cid) becomes the
+    strongref the dependent records point at."""
+    from atproto import models
+
+    def create(collection, record, rkey=None):
+        return client.com.atproto.repo.create_record(
+            models.ComAtprotoRepoCreateRecord.Data(
+                repo=did, collection=collection, rkey=rkey,
+                record=record, validate_=False))
+
+    uuid = recs["record"]["vconUuid"]
+    r = create("org.publicvcons.record", recs["record"], rkey=uuid)
+    sref = {"uri": r.uri, "cid": r.cid}
+
+    recs["summary"]["record"] = sref
+    create("org.publicvcons.summary", recs["summary"], rkey=uuid)
+    for lc in recs["lifecycle"]:
+        lc["record"] = sref
+        create("org.publicvcons.lifecycle", lc,
+               rkey=f'{uuid}-{lc["seq"]}')
+    for p in recs["parties"]:
+        p["record"] = sref
+        create("org.publicvcons.party", p,
+               rkey=f'{uuid}-{p["index"]}')
+    create("app.bsky.feed.post", recs["post"])   # PDS assigns the rkey
 
 
 if __name__ == "__main__":
