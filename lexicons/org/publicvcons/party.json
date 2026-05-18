@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "org.publicvcons.party",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A participant in a vCon. Speakers are anonymous (diarization label) unless externally identified.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["vconUuid", "index", "name", "identified",
+                     "record"],
+        "properties": {
+          "vconUuid": { "type": "string", "format": "uuid" },
+          "index": { "type": "integer", "minimum": 0,
+            "description": "Party index within the vCon." },
+          "name": { "type": "string", "maxGraphemes": 128 },
+          "role": { "type": "string", "maxGraphemes": 64 },
+          "identified": { "type": "boolean",
+            "description": "False = anonymous diarized speaker." },
+          "diarizationLabel": { "type": "string",
+            "description": "e.g. SPEAKER_00." },
+          "record": { "type": "ref", "ref": "com.atproto.repo.strongRef",
+            "description": "Strong ref to the org.publicvcons.record." },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

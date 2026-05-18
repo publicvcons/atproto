@@ -1,0 +1,38 @@
+{
+  "lexicon": 1,
+  "id": "org.publicvcons.lifecycle",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A SCITT lifecycle statement reference for a vCon stage, with the transparency-receipt anchor so consumers can verify independently.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["vconUuid", "stage", "seq", "vconSha256",
+                     "registry", "record"],
+        "properties": {
+          "vconUuid": { "type": "string", "format": "uuid" },
+          "stage": { "type": "string",
+            "enum": ["imported", "normalized", "created",
+                     "transcribed", "analyzed", "published",
+                     "amended", "deleted_or_redacted"] },
+          "seq": { "type": "integer", "minimum": 1 },
+          "vconSha256": { "type": "string" },
+          "lawfulBasisSha256": { "type": "string" },
+          "registry": { "type": "string", "format": "uri",
+            "description": "SCITT transparency service." },
+          "receiptRoot": { "type": "string",
+            "description": "Merkle root the inclusion proof reproduces." },
+          "receiptLeafIndex": { "type": "integer", "minimum": 0 },
+          "issuerKid": { "type": "string",
+            "description": "Issuer ed25519 public key (b64url)." },
+          "serviceKid": { "type": "string",
+            "description": "SCITT service countersigning key (b64url)." },
+          "record": { "type": "ref", "ref": "com.atproto.repo.strongRef",
+            "description": "Strong ref to the org.publicvcons.record." },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

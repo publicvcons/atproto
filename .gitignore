@@ -25,3 +25,6 @@ pds/actors/
 .env.local
 *.key
 *.pem
+
+# Bot dry-run output (generated)
+bot/out/

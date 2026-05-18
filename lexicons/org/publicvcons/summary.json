@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "org.publicvcons.summary",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Short, neutral, Bluesky-friendly summary of a vCon that links to the full org.publicvcons.record and the canonical page.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["vconUuid", "subject", "neutral", "permalink",
+                     "record"],
+        "properties": {
+          "vconUuid": { "type": "string", "format": "uuid" },
+          "subject": { "type": "string", "maxLength": 640,
+                       "maxGraphemes": 256 },
+          "neutral": { "type": "string", "maxLength": 1280,
+            "maxGraphemes": 500,
+            "description": "Neutral editorial summary (no opinion)." },
+          "topics": { "type": "array", "maxLength": 12,
+            "items": { "type": "string", "maxGraphemes": 64 } },
+          "permalink": { "type": "string", "format": "uri" },
+          "record": { "type": "ref", "ref": "com.atproto.repo.strongRef",
+            "description": "Strong ref to the org.publicvcons.record." },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

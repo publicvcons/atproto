@@ -1,0 +1,39 @@
+{
+  "lexicon": 1,
+  "id": "org.publicvcons.record",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Canonical reference to a PublicVCons vCon in the public corpus. The vCon JSON itself is the source of truth; this record points at it and binds its hash.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["vconUuid", "subject", "createdAt", "source",
+                     "permalink", "vconSha256"],
+        "properties": {
+          "vconUuid": { "type": "string", "format": "uuid" },
+          "subject": { "type": "string", "maxLength": 640,
+                       "maxGraphemes": 256 },
+          "createdAt": { "type": "string", "format": "datetime",
+            "description": "Recording date of the conversation (UTC)." },
+          "indexedAt": { "type": "string", "format": "datetime" },
+          "source": { "type": "string",
+            "description": "Source profile id, e.g. nara_federal." },
+          "corpusPath": { "type": "string",
+            "description": "YYYY/MM/DD/source/uuid path in publicvcons/vcons." },
+          "permalink": { "type": "string", "format": "uri",
+            "description": "Canonical page on publicvcons.org." },
+          "vconSha256": { "type": "string",
+            "description": "SHA-256 (hex) of the published vcon.json." },
+          "lawfulBasis": { "type": "string",
+            "enum": ["consent", "contract", "legal_obligation",
+                     "vital_interests", "public_task",
+                     "legitimate_interests"] },
+          "parties": { "type": "integer", "minimum": 0 },
+          "segments": { "type": "integer", "minimum": 0 },
+          "hasScittReceipts": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
